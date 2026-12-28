@@ -27,6 +27,11 @@ const FIXED = {
     "Zu viele Anfragen. Bitte versuche es in einer Minute erneut.",
     "Trop de requêtes. Réessaie dans une minute.",
   ],
+  "Bugünlük işlem sınırına ulaşıldı, yarın tekrar deneyin.": [
+    "The daily limit has been reached. Please try again tomorrow.",
+    "Das Tageslimit ist erreicht. Bitte versuche es morgen erneut.",
+    "La limite quotidienne est atteinte. Réessaie demain.",
+  ],
   "İzin verilmeyen köken.": ["Origin not allowed.", "Herkunft nicht erlaubt.", "Origine non autorisée."],
   "JSON bekleniyordu.": ["JSON was expected.", "JSON wurde erwartet.", "JSON attendu."],
   "İstek çok büyük.": ["Request is too large.", "Anfrage ist zu groß.", "Requête trop volumineuse."],

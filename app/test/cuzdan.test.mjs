@@ -5,6 +5,7 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import http from "node:http";
 import { Keypair, SorobanDataBuilder, xdr } from "@stellar/stellar-sdk";
 import worker from "../src/worker.js";
+import { sahteSayac } from "./sahte-do.mjs";
 
 // 28 Aralık 2026'da testnet'in cüzdan kurma simülasyonundan alındı (2,91 XLM).
 const TX_DATA =
@@ -72,6 +73,9 @@ await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
 test.after(() => srv.close());
 
 const store = new Map();
+const gun = new Date().toISOString().slice(0, 10);
+const SAYAC = sahteSayac();
+const sayi = (ad) => SAYAC.objeler.get(ad)?.o.n;
 const env = {
   RPC_URL: `http://localhost:${srv.address().port}`,
   NETWORK_PASSPHRASE: "Test SDF Network ; September 2015",
@@ -81,6 +85,7 @@ const env = {
   EURC_SAC: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ",
   HMAC_KEY: "x".repeat(48),
   SPONSOR_SECRET: sponsor.secret(),
+  SAYAC,
   WALLETS: { get: async (k) => store.get(k) ?? null, put: async (k, v) => void store.set(k, v) },
 };
 const point = generateKeyPairSync("ec", { namedCurve: "P-256" }).publicKey.export({ type: "spki", format: "der" }).subarray(26);
@@ -127,9 +132,8 @@ test("ayni anda baska islem varsa bekleyip yeniden dener", async () => {
 });
 
 test("bir baglantidan gunde en fazla 20 cuzdan kurulur", async () => {
-  const day = new Date().toISOString().slice(0, 10);
-  assert.equal(store.get(`yeni:yerel:${day}`), "3");
-  store.set(`yeni:yerel:${day}`, "20");
+  assert.equal(sayi(`yeni:yerel:${gun}`), 3); // ücreti ödenmeyen ilk deneme sayılmadı
+  SAYAC.objeler.get(`yeni:yerel:${gun}`).o.n = 20;
   assert.equal((await register()).status, 429);
   assert.equal(sent, 3);
   walletExists = true; // kurulu cuzdan sinirdan etkilenmez
@@ -155,6 +159,15 @@ test("deneme USDC'si: kasa bossa dogru mesaj, sonra bir kez verilir", async () =
   assert.equal((await faucet(env.VAULT_ID)).status, 200); // bos kasa hakki yakmaz
   assert.match((await (await faucet(env.VAULT_ID)).json()).error, /zaten aldı/);
   assert.equal((await faucet(env.FACTORY_ID)).status, 200); // ayni internetten ikinci kisi alabilir
-  store.set(`faucet-ip:yerel:${new Date().toISOString().slice(0, 10)}`, "10");
+  SAYAC.objeler.get(`musluk-ip:yerel:${gun}`).o.n = 10;
   assert.match((await (await faucet(env.USDC_SAC)).json()).error, /hakkı doldu/);
+});
+
+test("ayni anda gelen istekler deneme USDC'sini iki kez alamaz (yaris durumu)", async () => {
+  SAYAC.objeler.get(`musluk-ip:yerel:${gun}`).o.n = 0;
+  const once = sent;
+  const r = await Promise.all(Array.from({ length: 12 }, () => faucet(env.EURC_SAC)));
+  assert.equal(r.filter((x) => x.status === 200).length, 1);
+  assert.equal(r.filter((x) => x.status === 429).length, 11);
+  assert.equal(sent - once, 1);
 });

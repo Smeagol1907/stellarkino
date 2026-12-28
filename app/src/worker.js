@@ -23,7 +23,10 @@ import * as S from "./stellar.js";
 import { pickLang, translate } from "./messages.js";
 import { LIVE_SEC, PASS_TTL_SEC, cfg, cleanText, parseYouTubeId, readAccess, seal, server, unseal } from "./erisim.js";
 
+import { ipAnahtari, kotayla } from "./sayac.js";
+
 export { Salon } from "./salon.js";
+export { Sayac } from "./sayac.js";
 
 const MAX_BODY = 16 * 1024;
 const TOKEN_TTL_SEC = 180;
@@ -37,6 +40,9 @@ const FAUCET_AMOUNT = 200_000_000n; // 20 USDC
 const FAUCET_PER_IP_DAY = 10; // aynı ev, ofis ya da jüri salonundan birden çok kişi deneyebilsin
 const ROOMS_SHOWN = 60;
 const WALLETS_PER_IP_DAY = 20; // sponsorun XLM'i bir kişi tarafından bitirilemesin
+const ROOMS_PER_WALLET_DAY = 10; // oda kurmak sponsora yaklaşık 3,6 XLM'e mal olur
+const ROOMS_PER_IP_DAY = 20;
+const SENDS_PER_IP_DAY = 300; // bilet, iade, bahşiş, çekme
 const SEND_ATTEMPTS = 5;
 const SEND_RETRY_MS = 2500;
 
@@ -70,6 +76,11 @@ class HttpError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+// İşlem ağa gittikten sonraki hata: ücret ödendi, günlük hak geri verilmez.
+function sentError(status, message) {
+  return Object.assign(new HttpError(status, message), { gonderildi: true });
 }
 
 function json(data, status = 200) {
@@ -113,18 +124,19 @@ function sponsor(env) {
 
 // ---------------- API yönlendirme ----------------
 async function api(request, env, url, lang = "tr") {
-  const ip = request.headers.get("cf-connecting-ip") || "yerel";
+  const ip = ipAnahtari(request.headers.get("cf-connecting-ip") || "yerel");
   const route = `${request.method} ${url.pathname}`;
 
+  const ws = /^\/api\/oda\/([1-9]\d{0,11})\/ws$/.exec(url.pathname);
   if (env.LIMITER) {
-    const { success } = await env.LIMITER.limit({ key: `${ip}:${url.pathname}` });
+    // Oda numarası değiştirilerek sınır aşılamasın: tüm odalar aynı sayaçta.
+    const { success } = await env.LIMITER.limit({ key: `${ip}:${ws ? "ws" : url.pathname}` });
     if (!success) {
       log("hiz_siniri", { ip, route });
       throw new HttpError(429, "Çok fazla istek geldi, bir dakika sonra tekrar deneyin.");
     }
   }
 
-  const ws = /^\/api\/oda\/([1-9]\d{0,11})\/ws$/.exec(url.pathname);
   if (ws) return joinSalon(request, env, url, Number(ws[1]), ip);
 
   let body = null;
@@ -138,8 +150,7 @@ async function api(request, env, url, lang = "tr") {
     if (!(request.headers.get("content-type") || "").startsWith("application/json")) {
       throw new HttpError(415, "JSON bekleniyordu.");
     }
-    const text = await request.text();
-    if (text.length > MAX_BODY) throw new HttpError(413, "İstek çok büyük.");
+    const text = await readBody(request);
     try {
       body = JSON.parse(text);
     } catch {
@@ -177,6 +188,27 @@ async function api(request, env, url, lang = "tr") {
     default:
       throw new HttpError(404, "Bulunamadı.");
   }
+}
+
+// Gövdeyi parça parça okur, sınırı geçtiği anda bırakır (dev gövde belleğe alınmaz).
+async function readBody(request) {
+  const tooBig = () => new HttpError(413, "İstek çok büyük.");
+  if (Number(request.headers.get("content-length") || 0) > MAX_BODY) throw tooBig();
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const parts = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) {
+      await reader.cancel().catch(() => {});
+      throw tooBig();
+    }
+    parts.push(value);
+  }
+  return Buffer.concat(parts).toString("utf8");
 }
 
 // ---------------- doğrulayıcılar ----------------
@@ -235,19 +267,18 @@ async function ensureWallet(env, c, pk, ip) {
   const address = S.walletAddressFor(c.factory, pk, c.passphrase);
   const srv = server(c);
   if (!(await contractExists(srv, address))) {
-    const quota = `yeni:${ip}:${new Date().toISOString().slice(0, 10)}`;
-    const used = Number((await env.WALLETS.get(quota)) || 0);
-    if (used >= WALLETS_PER_IP_DAY) {
-      log("cuzdan_siniri", { ip });
-      throw new HttpError(429, "Bu bağlantıdan bugün çok fazla hesap açıldı, yarın tekrar deneyin.");
-    }
     const op = Operation.invokeContractFunction({
       contract: c.factory,
       function: "deploy",
       args: [xdr.ScVal.scvBytes(Buffer.from(pk))],
     });
-    await sponsorSubmit(env, c, srv, op, { allowSourceAuth: false });
-    await env.WALLETS.put(quota, String(used + 1), { expirationTtl: 86400 });
+    const limit = () => {
+      log("cuzdan_siniri", { ip });
+      return new HttpError(429, "Bu bağlantıdan bugün çok fazla hesap açıldı, yarın tekrar deneyin.");
+    };
+    await kotayla(env, [{ ad: `yeni:${ip}`, limit: WALLETS_PER_IP_DAY, hata: limit }], () =>
+      sponsorSubmit(env, c, srv, op, { allowSourceAuth: false }),
+    );
     log("cuzdan_kuruldu", { address });
   }
   return address;
@@ -460,7 +491,18 @@ async function submit(env, c, body, url, ip) {
     auth: [signed],
   });
   const srv = server(c);
-  const result = await sponsorSubmit(env, c, srv, op, { allowSourceAuth: false });
+  const limit = (evt) => () => {
+    log(evt, { ip, wallet: t.wallet });
+    return new HttpError(429, "Bugünlük işlem sınırına ulaşıldı, yarın tekrar deneyin.");
+  };
+  const quotas = [{ ad: `islem:${ip}`, limit: SENDS_PER_IP_DAY, hata: limit("islem_siniri") }];
+  if (t.action === "create_room") {
+    quotas.push(
+      { ad: `oda-ip:${ip}`, limit: ROOMS_PER_IP_DAY, hata: limit("oda_siniri") },
+      { ad: `oda:${t.wallet}`, limit: ROOMS_PER_WALLET_DAY, hata: limit("oda_siniri") },
+    );
+  }
+  const result = await kotayla(env, quotas, () => sponsorSubmit(env, c, srv, op, { allowSourceAuth: false }));
   let value = null;
   try {
     value = result.returnValue ? scValToNative(result.returnValue) : null;
@@ -571,11 +613,8 @@ async function enterRoom(env, c, body, url, ip) {
 // ---------------- deneme USDC'si ----------------
 async function faucet(env, c, body, ip) {
   const wallet = needWallet(body.wallet);
-  const day = new Date().toISOString().slice(0, 10);
-  if (await env.WALLETS.get(`faucet:${wallet}`)) throw new HttpError(429, "Bu cüzdan deneme USDC'sini zaten aldı.");
-  const quota = `faucet-ip:${ip}:${day}`;
-  const used = Number((await env.WALLETS.get(quota)) || 0);
-  if (used >= FAUCET_PER_IP_DAY) throw new HttpError(429, "Bu bağlantının bugünkü deneme USDC'si hakkı doldu, yarın tekrar deneyin.");
+  const taken = () => new HttpError(429, "Bu cüzdan deneme USDC'sini zaten aldı.");
+  if (await env.WALLETS.get(`faucet:${wallet}`)) throw taken();
   const srv = server(c);
   if (!(await contractExists(srv, wallet))) throw new HttpError(400, "Önce cüzdanınızı oluşturun.");
   const sp = sponsor(env);
@@ -585,13 +624,20 @@ async function faucet(env, c, body, ip) {
     args: [new Address(sp.publicKey()).toScVal(), new Address(wallet).toScVal(), nativeToScVal(FAUCET_AMOUNT, { type: "i128" })],
   });
   // Yalnızca burada sponsorun kendi imzasına izin verilir: tutar ve alıcı sunucuda sabittir.
-  const r = await sponsorSubmit(env, c, srv, op, { allowSourceAuth: true }).catch((e) => {
+  const quotas = [
+    { ad: `musluk:${wallet}`, limit: 1, kalici: true, hata: taken },
+    {
+      ad: `musluk-ip:${ip}`,
+      limit: FAUCET_PER_IP_DAY,
+      hata: () => new HttpError(429, "Bu bağlantının bugünkü deneme USDC'si hakkı doldu, yarın tekrar deneyin."),
+    },
+  ];
+  const r = await kotayla(env, quotas, () => sponsorSubmit(env, c, srv, op, { allowSourceAuth: true })).catch((e) => {
     if (e.message !== "Bakiyeniz yetmiyor.") throw e;
     log("musluk_bos", {});
     throw new HttpError(503, "Deneme USDC'si şu an bitti, biraz sonra tekrar deneyin.");
   });
   await env.WALLETS.put(`faucet:${wallet}`, "1");
-  await env.WALLETS.put(quota, String(used + 1), { expirationTtl: 86400 });
   log("musluk", { wallet, hash: r.hash });
   return { hash: r.hash, amount: S.formatAmount(FAUCET_AMOUNT) };
 }
@@ -655,10 +701,10 @@ async function sponsorSubmit(env, c, srv, op, { allowSourceAuth }) {
       }
       if (got.status === rpc.Api.GetTransactionStatus.FAILED) {
         log("islem_basarisiz", { hash: sent.hash });
-        throw new HttpError(400, "İşlem ağda başarısız oldu.");
+        throw sentError(400, "İşlem ağda başarısız oldu.");
       }
     }
-    throw new HttpError(504, `İşlem gönderildi ama onayı gecikti. İşlem kodu: ${sent.hash}`);
+    throw sentError(504, `İşlem gönderildi ama onayı gecikti. İşlem kodu: ${sent.hash}`);
   }
   throw new HttpError(503, "Ağ meşgul, biraz sonra tekrar deneyin.");
 }

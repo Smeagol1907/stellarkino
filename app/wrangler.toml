@@ -39,9 +39,18 @@ id = "eff3c76ab1b54bc78f9f6e7463766ff8"
 name = "SALON"
 class_name = "Salon"
 
+# Günlük kotalar: aynı anda gelen istekler sınırı aşamasın diye tek yerde sayılır.
+[[durable_objects.bindings]]
+name = "SAYAC"
+class_name = "Sayac"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Salon"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Sayac"]
 
 # IP başına dakikada 40 istek.
 [[ratelimits]]

@@ -8,7 +8,8 @@
 // al, bedava izle" yolu kapalıdır.
 import { LIVE_SEC, cfg, cleanText, parseYouTubeId, readAccess, unseal } from "./erisim.js";
 
-const MAX_SOCKETS = 120;
+const MAX_SOCKETS = 120; // içerideki izleyiciler
+const MAX_WAITING = 60; // bilet kontrolü bekleyenler
 const CHAT_KEEP = 80;
 const MAX_MSG_CHARS = 4096;
 const OPEN_DELAY_MS = 10_000; // ledger saati birkaç saniye geriden gelir; iade kesin kapansın
@@ -40,13 +41,21 @@ export class Salon {
     if (path !== "/ws") return new Response(null, { status: 404 });
 
     const now = Date.now();
-    let open = 0;
+    // Bilet göstermemiş bağlantılar içerideki yerleri dolduramaz: ayrı sayılır,
+    // fazlası en eskisinden başlayarak kapatılır.
+    const waiting = [];
+    let inside = 0;
     for (const s of this.ctx.getWebSockets()) {
       const a = s.deserializeAttachment();
-      if (a?.role === "pending" && now - a.joined > 20_000) close(s, 4000, "hello_timeout");
-      else open++;
+      if (a?.role === "host" || a?.role === "viewer") inside++;
+      else if (a?.role === "pending") {
+        if (now - a.joined > 20_000) drop(s, a, 4000, "hello_timeout");
+        else waiting.push([s, a]);
+      }
     }
-    if (open >= MAX_SOCKETS) return new Response(null, { status: 503 });
+    if (inside >= MAX_SOCKETS) return new Response(null, { status: 503 });
+    waiting.sort((x, y) => x[1].joined - y[1].joined);
+    while (waiting.length >= MAX_WAITING) drop(...waiting.shift(), 4006, "try_again");
     const [client, sock] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(sock);
     sock.serializeAttachment({ cid: crypto.randomUUID().slice(0, 8), role: "pending", joined: now, roomId: Number(request.headers.get("x-oda")) });

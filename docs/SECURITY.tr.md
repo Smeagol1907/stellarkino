@@ -27,13 +27,14 @@ Bu belge StellarKino'nun (testnet) uyguladığı korumaları ve her korumayı s�
 | İşlem değiştirilemez | Hazırlanan işlem HMAC ile mühürlenir, 180 saniye geçerlidir | mühür testleri |
 | WebAuthn origin ve rpId kontrolü | clientDataJSON origin'i ve authenticatorData rpId özeti sunucu adresiyle karşılaştırılır | `checkClientData`, `checkAuthenticatorData` testleri |
 | Sponsor ücret sınırı | Bir işlem en fazla 10 XLM ücret, sponsor hesabının kaynak yetkisi kabul edilmez (faucet hariç) | worker testleri |
-| Sponsor XLM'ini bitirme | IP başına günde en fazla 20 yeni cüzdan | `cuzdan.test.mjs` |
+| Sponsor XLM'ini bitirme | IP başına günde en fazla 20 yeni cüzdan, 20 yeni oda ve 300 işlem, cüzdan başına 10 yeni oda | `cuzdan.test.mjs`, `sayac.test.mjs` |
+| Günlük sınırları aynı anda istek atarak aşma | Her sınır tek yerde (Durable Object) sayılır | `cuzdan.test.mjs`, `sayac.test.mjs` |
 | Odaya yalnızca bilet sahibi girer | Passkey imzası sunucuda doğrulanır, bilet zincirden okunur; başkasının cüzdanı, sahte jeton ve biletsiz giriş reddedilir | `oda.test.mjs`, tarayıcıda uçtan uca deneme |
 | İade edip bedava izleme | Video gösterimden önce gönderilmez, başlangıçta biletler yeniden okunur | tarayıcıda uçtan uca deneme |
 | Oda içi yetki ve taşkınlık | Video, sarma ve çıkarma yalnızca oda sahibine açık; sohbet 5 saniyede 5 mesaj, mesaj 300 karakter | tarayıcıda uçtan uca deneme |
 | Dış betik | YouTube oynatıcısına yalnızca `/oda` sayfasında izin var, ana sayfada dış betik yok | tarayıcıda uçtan uca deneme |
 | CSRF | POST isteklerinde Origin aynı site olmalı ve içerik JSON olmalı, gövde en fazla 16 KB | yabancı origin 403 testi |
-| Hız sınırı | IP ve yol başına dakikada 40 istek (Cloudflare rate limit) | yapılandırma |
+| Hız sınırı | IP ve yol başına dakikada 40 istek. Tüm odalar tek sayaçta, IPv6 /64 ağına göre | `sayac.test.mjs` |
 | Deneme USDC'si kötüye kullanımı | Cüzdan başına bir kez, IP başına günde en fazla 10 kez | `cuzdan.test.mjs` |
 | XSS | Ekrana yazılan her şey `textContent` ile, oda adı kontrol ve yön karakterlerinden temizlenir, 80 karakter sınırı; CSP yalnızca kendi kaynaklar | `cleanTitle` testi |
 | Güvenlik başlıkları | CSP, HSTS (https), X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, COOP | yerel `wrangler dev` başlık kontrolü |
@@ -48,6 +49,7 @@ Bu belge StellarKino'nun (testnet) uyguladığı korumaları ve her korumayı s�
 
 ## Bilinen sınırlar
 
+- Çok sayıda IP adresi olan biri yine çok oda kurabilir; site yalnızca en yeni 60 odayı listeler.
 - Hesap açma, oda kurma ve bilet alma gerçek testnet'te elle denendi (28 Aralık 2026).
 - Kontratlar bağımsız bir denetimden geçmedi, testnet içindir.
 

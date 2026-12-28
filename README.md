@@ -82,7 +82,7 @@ The code comments and helper scripts are in Turkish. All commands below work on 
 
 ```
 cargo test                               # 49 contract tests
-cd app && npm install && npm test        # 39 JavaScript tests, needs Node.js 22.19 or newer
+cd app && npm install && npm test        # 46 JavaScript tests, needs Node.js 22.19 or newer
 ```
 
 ### Run the site locally against the deployed testnet contracts

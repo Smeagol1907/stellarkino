@@ -129,7 +129,7 @@ Bilet sahibi "Odaya gir" deyince passkey ile imza atar, sunucu imzayı doğrular
 
 ```
 cargo test                      # 49 Rust testi (kasa 28, cüzdan 17, fabrika 4)
-cd app && npm install && npm test   # 39 JavaScript testi
+cd app && npm install && npm test   # 46 JavaScript testi
 ```
 
 Cüzdan testleri gerçek yetki kontrolüyle (taklit yok) passkey ile bilet alma, iade ve saldırgan passkey'in reddini sınar. `tests/js_uyumu.rs`, JavaScript tarafının ürettiği imzalı bir yetkinin kontratta geçtiğini doğrular.
