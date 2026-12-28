@@ -135,6 +135,14 @@ StellarKino grew out of the author's earlier watch party projects. The watch roo
 
 See [SECURITY.md](SECURITY.md).
 
+## Disclaimer and privacy
+
+- StellarKino is an experimental product made for a hackathon. It runs only on the Stellar testnet. The USDC and EURC here are test money with no real value. Do not send real money to your wallet.
+- The service is provided as is, without any warranty. The contracts have not been independently audited. The site, rooms and testnet records can disappear without notice. If you lose your passkey, you lose access to your wallet.
+- Videos stay on YouTube and play in YouTube's player, StellarKino does not host video. The host is responsible for having the right to show the video and to sell tickets for it. People are responsible for what they write in the chat.
+- What we store: the public key of your passkey, room titles, and the watch room chat while the room is running. Your IP address is used for daily limits and in server logs to prevent abuse. Your wallet address and transactions are public on the Stellar network. Your fingerprint or face never reaches us, it stays on your device.
+- StellarKino is an independent project. It is not affiliated with the Stellar Development Foundation, Circle or YouTube. Nothing here is investment advice. Questions and removal requests: smeagol@kinoagent.xyz
+
 ## License
 
 MIT. Third-party parts: [Swiper](https://github.com/nolimits4web/swiper) (MIT) and Figtree (OFL), with their licenses next to the files. The posters are original drawings made in code (`app/public/posters.js`).

@@ -133,3 +133,11 @@ cd app && npm install && npm test   # 39 JavaScript testi
 ```
 
 Cüzdan testleri gerçek yetki kontrolüyle (taklit yok) passkey ile bilet alma, iade ve saldırgan passkey'in reddini sınar. `tests/js_uyumu.rs`, JavaScript tarafının ürettiği imzalı bir yetkinin kontratta geçtiğini doğrular.
+
+## Sorumluluk reddi ve gizlilik
+
+- StellarKino bir hackathon için yapılmış deneme ürünüdür. Yalnızca Stellar testnet üzerinde çalışır. Buradaki USDC ve EURC test parasıdır, gerçek değeri yoktur. Cüzdanına gerçek para gönderme.
+- Hizmet olduğu gibi sunulur, hiçbir garanti verilmez. Kontratlar bağımsız denetimden geçmedi. Site, odalar ve testnet kayıtları haber verilmeden silinebilir. Passkey'ini kaybedersen cüzdanına erişemezsin.
+- Videolar YouTube'da durur ve YouTube'un oynatıcısıyla açılır, StellarKino video barındırmaz. Odayı kuran kişi, videoyu gösterme ve bilet satma hakkına sahip olmaktan sorumludur. Sohbette yazılanlardan yazan kişi sorumludur.
+- Sakladıklarımız: passkey'inin açık anahtarı, oda adları ve oda sürdükçe izleme odasındaki sohbet. Kötüye kullanımı önlemek için IP adresin günlük sınırlarda ve sunucu kayıtlarında kullanılır. Cüzdan adresin ve işlemlerin Stellar ağında herkese açıktır. Parmak izin veya yüzün bize ulaşmaz, cihazında kalır.
+- StellarKino bağımsız bir projedir. Stellar Development Foundation, Circle veya YouTube ile bağlantısı yoktur. Buradaki hiçbir şey yatırım tavsiyesi değildir. Soru ve kaldırma talepleri için: smeagol@kinoagent.xyz
