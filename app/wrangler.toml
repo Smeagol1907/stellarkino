@@ -1,0 +1,50 @@
+# StellarKino: sayfa + sunucu tek Cloudflare Worker olarak yayınlanır.
+# Gizli değerler burada YOK. Onlar `wrangler secret put` ile eklenir:
+#   SPONSOR_SECRET  (işlem ücretini ödeyen testnet hesabının gizli anahtarı)
+#   HMAC_KEY        (işlem jetonlarını mühürleyen rastgele anahtar)
+name = "stellarkino"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Site adresi: stellarkino.kinoagent.xyz. workers.dev adresi kapali kalir.
+workers_dev = false
+preview_urls = false
+routes = [ { pattern = "stellarkino.kinoagent.xyz", custom_domain = true } ]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[observability]
+enabled = true
+
+[vars]
+NETWORK_PASSPHRASE = "Test SDF Network ; September 2015"
+RPC_URL = "https://soroban-testnet.stellar.org"
+VAULT_ID = "CB6K3KUQUFDT45Q3Z2C23KI5XWYEDKJQKUD7Q7OBIFUUO7Y2NL2YW5PB"
+FACTORY_ID = "CBVIFNDZZATSHAM5OS3UCX3DE2CIRUNSYH4IYQ7UIEFQAXEUMPHQGRQ6"
+USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+EURC_SAC = "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ"
+
+# Kimlik -> açık anahtar eşlemesi, oda adları ve deneme USDC kayıtları.
+# İlk yayında Cloudflare oluşturdu (stellarkino-wallets), aynı kayıt kullanılır.
+[[kv_namespaces]]
+binding = "WALLETS"
+id = "eff3c76ab1b54bc78f9f6e7463766ff8"
+
+# İzleme odaları: her oda bir Durable Object (video saati, sohbet).
+[[durable_objects.bindings]]
+name = "SALON"
+class_name = "Salon"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Salon"]
+
+# IP başına dakikada 40 istek.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "41001"
+simple = { limit = 40, period = 60 }

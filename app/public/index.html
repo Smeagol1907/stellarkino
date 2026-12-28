@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StellarKino: parmak izinle bilet al</title>
+  <meta name="description" content="Birlikte film izleme odaları için Stellar üzerinde passkey ile bilet, iade ve bahşiş.">
+  <meta name="theme-color" content="#111013">
+  <link rel="stylesheet" href="/vendor/swiper.css">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top" id="top">
+    <a class="logo" href="/" aria-label="StellarKino ana sayfa" data-i18n-aria="home_aria"><span aria-hidden="true">★</span>StellarKino</a>
+    <nav>
+      <a href="#row-upcoming" data-i18n="nav_rooms">Gösterimler</a>
+      <a href="#row-tickets" id="nav-tickets" hidden data-i18n="row_tickets">Biletlerim</a>
+      <button type="button" data-create data-i18n="create_h">Oda kur</button>
+    </nav>
+    <span class="net">Stellar Testnet</span>
+    <select id="lang" class="lang" aria-label="Dil" data-i18n-aria="lang_label">
+      <option value="tr">TR</option><option value="en">EN</option><option value="de">DE</option><option value="fr">FR</option>
+    </select>
+    <button type="button" id="wallet-open" class="btn small" hidden><span id="wallet-chip">0</span> USDC</button>
+    <button type="button" id="signin" class="btn small accent" data-login data-i18n="signin">Giriş yap</button>
+  </header>
+
+  <main>
+    <!-- Giriş yapılmamışken -->
+    <section id="welcome" class="landing">
+      <div id="wall" class="wall" aria-hidden="true"></div>
+      <div class="landing-text">
+        <h1><span data-i18n="h1a">Cüzdan yok, gizli kelime yok.</span> <span data-i18n="h1b">Parmak izinle bilet al.</span></h1>
+        <p class="lead" data-i18n="lead">Film gecesine USDC veya EURC ile bilet al, gösterimden önce fikrini değiştirirsen paran geri gelsin, beğendiğin sunucuya bahşiş bırak. Hepsi Stellar üzerinde, telefonundaki passkey ile.</p>
+        <div class="acts center">
+          <button type="button" class="btn accent big" data-register data-i18n="register">Passkey ile hesap aç</button>
+          <button type="button" class="btn big" data-login data-i18n="login">Passkey ile giriş yap</button>
+        </div>
+        <p id="no-passkey" class="warn" hidden data-i18n="no_passkey">Bu tarayıcı passkey desteklemiyor. Güncel Chrome, Safari ya da Edge ile açın.</p>
+      </div>
+    </section>
+
+    <!-- Giriş yapıldıktan sonra: öne çıkan gösterim -->
+    <section id="billboard" class="billboard" hidden></section>
+
+    <div id="rows" class="rows"></div>
+
+    <section id="how" class="how">
+      <h2 data-i18n="how_h">Nasıl çalışır</h2>
+      <ol>
+        <li><b data-i18n="s1b">Passkey oluştur.</b> <span data-i18n="s1">Parmak izi ya da yüz tanıma yeter, eklenti kurmazsın.</span></li>
+        <li><b data-i18n="s2b">Deneme USDC'si al.</b> <span data-i18n="s2">Testnet parası, gerçek değeri yok.</span></li>
+        <li><b data-i18n="s3b">Odayı seç, bileti al.</b> <span data-i18n="s3">İşlem ücretini biz öderiz.</span></li>
+      </ol>
+    </section>
+  </main>
+
+  <dialog id="detail" class="detail" aria-labelledby="detail-title">
+    <button type="button" class="x" data-close aria-label="Kapat" data-i18n-aria="close">✕</button>
+    <div id="detail-body"></div>
+  </dialog>
+
+  <dialog id="auth" class="sheet" aria-labelledby="auth-h">
+    <button type="button" class="x" data-close aria-label="Kapat" data-i18n-aria="close">✕</button>
+    <h2 id="auth-h" data-i18n="auth_h">Devam etmek için giriş yap</h2>
+    <p class="hint" data-i18n="tip">Her işlemde telefonun ya da bilgisayarın passkey onayı ister. Onay verince işlem birkaç saniyede Stellar'a yazılır.</p>
+    <button type="button" class="btn accent full" data-register data-i18n="register">Passkey ile hesap aç</button>
+    <button type="button" class="btn full" data-login data-i18n="login">Passkey ile giriş yap</button>
+  </dialog>
+
+  <dialog id="wallet" class="sheet" aria-labelledby="wallet-h">
+    <button type="button" class="x" data-close aria-label="Kapat" data-i18n-aria="close">✕</button>
+    <h2 id="wallet-h" data-i18n="wallet_h">Cüzdanın</h2>
+    <div class="bal">
+      <div><b id="bal-usdc">0</b> USDC</div>
+      <div><b id="bal-eurc">0</b> EURC</div>
+    </div>
+    <button type="button" id="faucet" class="btn accent full" data-i18n="faucet">20 deneme USDC'si al</button>
+    <div class="addr-row">
+      <code id="addr"></code>
+      <button type="button" id="copy" class="btn small" data-i18n="copy">Kopyala</button>
+    </div>
+    <div class="sheet-foot">
+      <a id="explorer" class="link" target="_blank" rel="noopener noreferrer" data-i18n="explorer">Stellar Expert'te gör</a>
+      <button type="button" id="logout" class="link" data-i18n="logout">Çıkış</button>
+    </div>
+  </dialog>
+
+  <dialog id="create" class="sheet" aria-labelledby="create-h">
+    <button type="button" class="x" data-close aria-label="Kapat" data-i18n-aria="close">✕</button>
+    <h2 id="create-h" data-i18n="create_h">Oda kur</h2>
+    <div id="create-preview" class="poster" aria-hidden="true"></div>
+    <form id="create-form" autocomplete="off">
+            <label><span data-i18n="f_title">Film adı</span><input name="title" maxlength="80" required placeholder="Örnek: Yıldızlararası" data-i18n-ph="f_title_ph"></label>
+            <div class="form-row">
+              <label><span data-i18n="f_price">Fiyat</span><input name="price" inputmode="decimal" required value="5" pattern="^\d{1,4}([.,]\d{1,7})?$"></label>
+              <label><span data-i18n="f_token">Para</span><select name="token"><option>USDC</option><option>EURC</option></select></label>
+              <label><span data-i18n="f_seats">Koltuk</span><input name="seats" type="number" min="0" max="10000" value="0" title="0 sınırsız demek" data-i18n-title="f_seats_title"></label>
+            </div>
+            <label><span data-i18n="f_starts">Gösterim zamanı</span><input name="startsAt" type="datetime-local" required></label>
+            <label><span data-i18n="f_video">YouTube linki (isteğe bağlı)</span><input name="video" maxlength="300" inputmode="url" placeholder="https://youtu.be/..."></label>
+            <p class="hint" data-i18n="video_hint">Film, gösterim saatinde kendiliğinden başlar. Yalnızca izleme hakkın olan videoları ekle, içerikten sen sorumlusun.</p>
+            <p class="hint" data-i18n="create_hint">Koltuk 0 ise sınır yok. Gösterimden sonra kazancını çekersin, platform payı %2,5.</p>
+            <button class="btn main full" type="submit" data-i18n="create_btn">Odayı kur</button>
+          </form>
+  </dialog>
+
+  <dialog id="tip-dialog" class="sheet">
+    <form method="dialog" id="tip-form">
+      <h2 data-i18n="tipdlg_h">Bahşiş bırak</h2>
+      <p class="hint" id="tip-room"></p>
+      <div class="form-row">
+        <label><span data-i18n="f_amount">Tutar</span><input name="amount" inputmode="decimal" value="1" required pattern="^\d{1,3}([.,]\d{1,7})?$"></label>
+        <label><span data-i18n="f_token">Para</span><select name="token"><option>USDC</option><option>EURC</option></select></label>
+      </div>
+      <div class="cta-row">
+        <button class="btn main" value="ok" data-i18n="send">Gönder</button>
+        <button class="btn" value="cancel" formnovalidate data-i18n="cancel">Vazgeç</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual"></div>
+
+  <footer class="foot">
+    <span data-i18n="footer">Stellar Hacks: Full Orbit için yapıldı. Testnet üzerinde çalışır, gerçek para kullanılmaz.</span>
+    <a id="vault-link" class="link" target="_blank" rel="noopener noreferrer" hidden data-i18n="vault_link">Bilet kasası kontratı</a>
+  </footer>
+</body>
+</html>

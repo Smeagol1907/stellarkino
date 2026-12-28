@@ -1,0 +1,56 @@
+/* İzleme odası: solda perde, sağda sohbet. */
+.oda { min-height: 100vh; display: flex; flex-direction: column; }
+.oda-top { display: flex; align-items: center; gap: 20px; padding: 12px var(--gut); }
+.oda-top h1 { flex: 1; min-width: 0; font-size: 1.15rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 0 var(--gut) 24px; }
+.stage:has(#chat[hidden]) { grid-template-columns: minmax(0, 1fr); max-width: 1200px; width: 100%; margin: 0 auto; }
+.screen { position: relative; aspect-ratio: 16 / 9; max-height: calc(100vh - 190px); margin: 0 auto; width: 100%; background: #000; border-radius: 6px; overflow: hidden; }
+.screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.cover { position: absolute; inset: 0; z-index: 2; display: flex; align-items: flex-end; }
+.cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, rgba(0, 0, 0, 0.88) 78%); }
+.cover-text { position: relative; z-index: 1; padding: clamp(18px, 4vw, 48px); max-width: 720px; }
+.cover-text h2 { font-size: clamp(1.5rem, 4vw, 3rem); font-weight: 900; line-height: 1.03; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.cover-text p { margin: 10px 0 18px; font-size: 1.05rem; }
+.tap { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.floats { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.floats span { position: absolute; bottom: 0; font-size: 2.2rem; animation: rise 2.6s ease-out forwards; }
+@keyframes rise { to { transform: translateY(-46vh); opacity: 0; } }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px; background: var(--panel); border-radius: 6px; }
+.controls .main { min-width: 116px; }
+.controls input[type="range"] { flex: 1 1 180px; width: auto; min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--accent); cursor: pointer; }
+.controls output { font-variant-numeric: tabular-nums; font-size: 0.93rem; white-space: nowrap; }
+
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.reacts { display: flex; flex-wrap: wrap; margin-right: auto; }
+.reacts button, .emojis button, .emoji-btn { border: 0; background: none; cursor: pointer; border-radius: 6px; line-height: 1; }
+.reacts button { font-size: 1.5rem; width: 44px; height: 44px; }
+.reacts button:hover, .emojis button:hover, .emoji-btn:hover { background: var(--panel); }
+.people { list-style: none; margin: 12px 0 0; padding: 14px 16px; background: var(--panel); border-radius: 6px; display: grid; gap: 8px; }
+.people li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+.host { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 14px; }
+.host .hint { grid-column: 1 / -1; }
+.legal { margin-top: 16px; font-size: 0.85rem; }
+
+.chat { display: flex; flex-direction: column; min-height: 0; height: calc(100vh - 92px); position: sticky; top: 12px; background: var(--panel); border-radius: 8px; overflow: hidden; }
+.messages { flex: 1; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 1.02rem; }
+.messages li { overflow-wrap: anywhere; line-height: 1.4; }
+.messages b { display: block; font-size: 0.86rem; color: var(--muted); font-weight: 600; }
+.messages .by-host b { color: var(--accent); }
+.messages .sys { color: var(--muted); font-size: 0.88rem; }
+.tag { font-weight: 400; color: var(--muted); }
+.emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); max-height: 230px; overflow-y: auto; padding: 8px; border-top: 1px solid var(--line); }
+.emojis button { font-size: 1.6rem; height: 44px; }
+.chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+.emoji-btn { flex: none; width: 44px; font-size: 1.5rem; }
+.chat-form .btn { padding-inline: 14px; }
+
+@media (max-width: 980px) {
+  .oda-top { padding: 8px 14px; gap: 12px; }
+  .oda-top .logo { font-size: 1.05rem; }
+  .stage { display: flex; flex-direction: column; padding: 0; gap: 0; }
+  .screen { border-radius: 0; max-height: none; }
+  .watch > :not(.screen) { margin-inline: 14px; }
+  .chat { position: static; height: 62vh; min-height: 380px; margin: 14px; }
+  .legal { order: 3; }
+}
